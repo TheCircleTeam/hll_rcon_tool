@@ -266,6 +266,7 @@ def do_logout(request):
 
 
 def check_api_key(request):
+    request.authenticated_via_api_key = False
     # Extract the header and bearer key if present, otherwise fall back on
     # requiring the user to be logged in
     try:
@@ -286,6 +287,7 @@ def check_api_key(request):
         # Retrieve the user to use the normal authentication system
         # to include their permissions
         request.user = api_key_model.user
+        request.authenticated_via_api_key = True
     except DjangoAPIKey.DoesNotExist:
         pass
 

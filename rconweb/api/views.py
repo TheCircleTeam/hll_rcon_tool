@@ -237,6 +237,19 @@ def audit(func_name, request, arguments):
         logger.exception("Can't send audit log")
 
 
+def _without_player_coordinates(value: Any) -> Any:
+    # Copy responses so cached data and internal player tracking retain coordinates.
+    if isinstance(value, dict):
+        return {
+            key: _without_player_coordinates(item)
+            for key, item in value.items()
+            if key != "world_position"
+        }
+    if isinstance(value, list):
+        return [_without_player_coordinates(item) for item in value]
+    return value
+
+
 # This is were all the RCON commands are turned into HTTP endpoints
 def expose_api_endpoint(
     func: Callable,
@@ -302,6 +315,13 @@ def expose_api_endpoint(
         try:
             logger.debug("%s %s", command_name, arguments)
             res = func(**arguments)
+
+            if not request.authenticated_via_api_key and command_name in {
+                "get_detailed_player_info",
+                "get_detailed_players",
+                "get_team_view",
+            }:
+                res = _without_player_coordinates(res)
 
             # A few get_ methods can be called w/ POST but don't modify anything
             # so filtering like this should work since this is only for the RconAPI exposed
