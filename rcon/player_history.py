@@ -91,10 +91,9 @@ def _get_profiles(sess, player_ids):
     return (
         sess.query(PlayerID)
         .filter(PlayerID.player_id.in_(player_ids))
-        # All relations used in PlayerID.to_dict should be loaded here to avoid lazyloading
+        # Session history is summarized separately; preload the other profile relations.
         .options(
             selectinload(PlayerID.names),
-            selectinload(PlayerID.sessions),
             selectinload(PlayerID.received_actions),
             selectinload(PlayerID.blacklists),
             selectinload(PlayerID.flags),

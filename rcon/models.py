@@ -19,6 +19,9 @@ from sqlalchemy import (
     Pool,
     String,
     create_engine,
+    extract,
+    func,
+    inspect,
     select,
     text,
 )
@@ -245,6 +248,59 @@ class PlayerID(Base):
             return int((datetime.now(tz=UTC) - start).total_seconds())
         return 0
 
+    def _get_session_summary(
+        self, limit_sessions: int | None
+    ) -> tuple[list["PlayerSession"], int, int, int]:
+        session = object_session(self)
+
+        # Preserve in-memory changes and support transient or already-loaded profiles.
+        if session is None or "sessions" not in inspect(self).unloaded:
+            return (
+                self.sessions[:limit_sessions],
+                len(self.sessions),
+                self.get_total_playtime_seconds(),
+                self.get_current_playtime_seconds(),
+            )
+
+        sessions = session.query(PlayerSession).filter(
+            PlayerSession.player_id_id == self.id
+        )
+        sessions_count, finished_seconds = sessions.with_entities(
+            func.count(PlayerSession.id),
+            func.coalesce(
+                func.sum(extract("epoch", PlayerSession.end - PlayerSession.start)),
+                0,
+            ),
+        ).one()
+
+        # Match Python slicing, including zero, negative and unlimited limits.
+        requested_count = len(range(sessions_count)[:limit_sessions])
+        recent_sessions = (
+            sessions.order_by(PlayerSession.created.desc())
+            .limit(max(1, requested_count))
+            .all()
+        )
+
+        total_seconds = float(finished_seconds)
+        current_seconds = 0
+        if recent_sessions and recent_sessions[0].end is None:
+            latest = recent_sessions[0]
+            now = datetime.now(tz=UTC)
+            current_seconds = int(
+                (now - (latest.start or latest.created)).total_seconds()
+            )
+
+            # Older unfinished sessions do not contribute to total playtime.
+            if latest.start is not None:
+                total_seconds += (now - latest.start).total_seconds()
+
+        return (
+            recent_sessions[:requested_count],
+            sessions_count,
+            int(total_seconds),
+            current_seconds,
+        )
+
     def to_dict(self, limit_sessions=5) -> PlayerProfileType:
         this_server = int(get_server_number())
         blacklists = [record.to_dict() for record in self.blacklists]
@@ -259,18 +315,20 @@ class PlayerID(Base):
         )
         vips = [v.to_dict() for v in self.vips]
         is_vip = any(vip["server_number"] == this_server for vip in vips)
+        sessions, sessions_count, total_playtime, current_playtime = (
+            self._get_session_summary(limit_sessions)
+        )
+
         return {
             "id": self.id,
             PLAYER_ID: self.player_id,
             "steam_id": self.steam_id,
             "created": self.created,
             "names": [name.to_dict() for name in self.names],
-            "sessions": [session.to_dict() for session in self.sessions][
-                :limit_sessions
-            ],
-            "sessions_count": len(self.sessions),
-            "total_playtime_seconds": self.get_total_playtime_seconds(),
-            "current_playtime_seconds": self.get_current_playtime_seconds(),
+            "sessions": [session.to_dict() for session in sessions],
+            "sessions_count": sessions_count,
+            "total_playtime_seconds": total_playtime,
+            "current_playtime_seconds": current_playtime,
             "received_actions": [action.to_dict() for action in self.received_actions],
             "penalty_count": self.get_penalty_count(),
             "blacklists": blacklists,
