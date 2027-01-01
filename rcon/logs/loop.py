@@ -246,7 +246,7 @@ class LogLoop:
         self.ACTIVE_MAP_INDEX = 0
         self.RECORD_STATS = 30  # 0.5 minute
         self.RECORD_PLAYER_STATS_DELAY = 120  # 2 minutes
-        self.GET_LOGS_SINCE_MIN = 180  # 3 hours
+        self._last_successful_poll: float | None = None
         self.CLEANUP_MIN = 180  # 3 hours
         self.CURR_MAP_END = 0
         self.now = 0
@@ -257,7 +257,7 @@ class LogLoop:
         return LogsHistory()
 
     def run(self, loop_frequency_secs=2, cleanup_frequency_minutes=10):
-        self.GET_LOGS_SINCE_MIN = 180
+        self._last_successful_poll = None
         last_cleanup_time = datetime.datetime.now(tz=datetime.UTC)
         prev_map_time_elapsed = 0
 
@@ -372,19 +372,31 @@ class LogLoop:
 
     def process_logs(self):
         started = time.perf_counter()
-        logs = self.rcon.get_structured_logs(since_min_ago=self.GET_LOGS_SINCE_MIN)
+        if self._last_successful_poll is None:
+            lookback_minutes = 180
+        elif started - self._last_successful_poll > 45:
+            # Leave 15 seconds of overlap before the normal window runs out.
+            lookback_minutes = 5
+        else:
+            # Match log_stream's one-minute query to reuse its Redis cache entry.
+            lookback_minutes = 1
+
+        logs = self.rcon.get_structured_logs(since_min_ago=lookback_minutes)
         logger.info(
-            "RCON log fetch completed in %.3fs (%d logs)",
+            "RCON log fetch completed in %.3fs (%d logs) lookback_minutes=%d",
             time.perf_counter() - started,
             len(logs["logs"]),
+            lookback_minutes,
         )
-        self.GET_LOGS_SINCE_MIN = 5
         current_map = MapsHistory().get_current_map()
         name_to_id = self._get_name_to_id(current_map) if current_map else {}
         for log in reversed(logs["logs"]):
             line = self.record_line(log, name_to_id)
             if line:
                 self.process_hooks(line)
+
+        # Count slow requests and hook processing toward the next gap.
+        self._last_successful_poll = started
 
     def get_detailed_players(self) -> GetDetailedPlayers:
         started = time.perf_counter()
