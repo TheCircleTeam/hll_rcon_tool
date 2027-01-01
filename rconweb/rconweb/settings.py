@@ -14,19 +14,14 @@ import logging
 import os
 import re
 import socket
-from importlib.metadata import PackageNotFoundError, version
 
 import sentry_sdk
 from pydantic import ValidationError
 from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
 
+from rcon.settings import TAG_VERSION
 from rcon.user_config.rcon_server_settings import RconServerSettingsUserConfig
-
-try:
-    TAG_VERSION = f"v{version('hll-rcon-tool')}"
-except PackageNotFoundError:
-    TAG_VERSION = "unknown"
 
 HLL_MAINTENANCE_CONTAINER = os.getenv("HLL_MAINTENANCE_CONTAINER")
 HLL_WH_SERVICE_CONTAINER = os.getenv("HLL_WH_SERVICE_CONTAINER")

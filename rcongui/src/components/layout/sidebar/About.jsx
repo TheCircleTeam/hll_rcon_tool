@@ -71,7 +71,7 @@ export default function AboutDialog() {
   const latestReleaseVersion =
     (releases?.[0]?.tag_name || releases?.[0]?.name) ?? "";
   const isUpToDate = isNewerVersion(
-    apiVersion.trim(),
+    apiVersion.trim().replace(/-circle$/, ""),
     latestReleaseVersion.trim()
   );
 

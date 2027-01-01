@@ -8,7 +8,7 @@ from rcon.types import ServerInfo
 from rcon.user_config.rcon_server_settings import RconServerSettingsUserConfig
 
 try:
-    TAG_VERSION = f"v{version('hll-rcon-tool')}"
+    TAG_VERSION = f"v{version('hll-rcon-tool')}-circle"
 except PackageNotFoundError:
     TAG_VERSION = "unknown"
 
