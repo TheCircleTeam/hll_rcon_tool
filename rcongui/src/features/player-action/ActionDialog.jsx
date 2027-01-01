@@ -56,6 +56,18 @@ export const ActionDialog = () => {
 
   if (!open) return null;
 
+  const confirmButton = action.execute && (
+    <Button
+      variant="outlined"
+      color="primary"
+      disabled={loading || !recipients}
+      onClick={handleConfirm}
+      autoFocus
+    >
+      {loading ? "Processing..." : "Confirm"}
+    </Button>
+  );
+
   return (
     <Dialog
       fullWidth
@@ -78,15 +90,7 @@ export const ActionDialog = () => {
           <Typography sx={{ ml: 2, flex: 1 }} variant="h6" component="div">
             {action.name}
           </Typography>
-          <Button
-            variant="outlined"
-            color="primary"
-            disabled={loading || !action || !recipients}
-            onClick={handleConfirm}
-            autoFocus
-          >
-            {loading ? "Processing..." : "Confirm"}
-          </Button>
+          {confirmButton}
         </Toolbar>
       </AppBar>
       <DialogContent dividers>
@@ -100,21 +104,17 @@ export const ActionDialog = () => {
         <Typography variant="subtitle1" sx={{ mb: 1 }}>
           {action.description}
         </Typography>
-        <ActionForm actionHandlers={actionHandlers} state={state} />
+        {action.execute ? (
+          <ActionForm actionHandlers={actionHandlers} state={state} />
+        ) : (
+          <action.component {...state} />
+        )}
       </DialogContent>
       <DialogActions>
         <Button variant="outlined" color="secondary" onClick={handleClose}>
-          Cancel
+          {action.execute ? "Cancel" : "Close"}
         </Button>
-        <Button
-          variant="outlined"
-          color="primary"
-          disabled={loading || !action || !recipients}
-          onClick={handleConfirm}
-          autoFocus
-        >
-          {loading ? "Processing..." : "Confirm"}
-        </Button>
+        {confirmButton}
       </DialogActions>
     </Dialog>
   );

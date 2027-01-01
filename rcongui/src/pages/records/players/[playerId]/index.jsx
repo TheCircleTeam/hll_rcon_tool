@@ -113,7 +113,7 @@ export default function PlayerProfilePage() {
               firstSeen={profile.created}
               lastSeen={profile?.names[0]?.last_seen}
               sessionCount={profile.sessions_count}
-              flags={profile.flags}
+              player={profile}
               totalPlaytime={profile.total_playtime_seconds}
               vip={profile.vips.find(
                 (vip) => vip.server_number === profile.server_number

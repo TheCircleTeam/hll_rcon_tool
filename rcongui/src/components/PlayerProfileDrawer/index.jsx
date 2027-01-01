@@ -290,7 +290,7 @@ const PlayerDetails = ({ player, onClose }) => {
             firstSeen={profile.created ?? player.created}
             lastSeen={profile?.names[0]?.last_seen}
             sessionCount={profile.sessions_count ?? profile.sessions_count}
-            flags={profile.flags ?? profile.flags}
+            player={profile}
             totalPlaytime={
               profile.total_playtime_seconds ?? profile.total_playtime_seconds
             }

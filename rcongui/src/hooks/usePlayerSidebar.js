@@ -148,6 +148,10 @@ export const PlayerSidebarProvider = ({ children }) => {
 
     if (aPlayer) {
       aPlayer = getPlayerWithOnlineStatus(aPlayer, true);
+      // The team view can still be cached just after a flag change.
+      if (profile) {
+        aPlayer.profile = { ...aPlayer.profile, flags: profile.flags };
+      }
     } else if (profile) {
       aPlayer = getPlayerWithOnlineStatus({ profile }, false);
     } else {

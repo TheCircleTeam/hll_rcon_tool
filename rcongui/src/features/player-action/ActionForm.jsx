@@ -2,8 +2,9 @@ import { Button, Stack } from "@mui/material";
 import { useForm } from "react-hook-form";
 import { BadgeList } from "./BadgeList";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PlayerSearchField from "@/components/form/custom/PlayerSearchField";
+import { useRefreshFlags } from "./useRefreshFlags";
 
 const ACTION_STATUS = {
   default: "default",
@@ -13,21 +14,27 @@ const ACTION_STATUS = {
 };
 
 const initRecipients = (recipients) =>
-  recipients.map((recipient) => {
-    if ("profile" in recipient) {
-      recipient.name = recipient?.name ?? recipient?.profile.names[0]?.name;
-    } else {
-      recipient.name = recipient?.name ?? recipient?.names[0]?.name;
-    }
-    let removedClanName = recipient.name.replace(/^\[([^\]]*)\]/, "").trim(); // remove `[clantags]`
-    let shortedName = removedClanName.substring(0, 8);
-    let label = removedClanName.length > 6 ? shortedName + "..." : shortedName;
-    return {
-      recipient: recipient,
-      status: recipient?.status ?? ACTION_STATUS.default,
-      label,
-    };
-  });
+  recipients
+    .filter((player) => player?.player_id || player?.profile?.player_id)
+    .map((recipient) => {
+      const profile = recipient.profile ?? recipient;
+      const player_id = recipient.player_id ?? profile.player_id;
+      const name =
+        recipient.name ??
+        profile.names?.[0]?.name ??
+        profile.soldier?.name ??
+        profile.account?.name;
+      const displayName = String(name || player_id)
+        .replace(/^\[[^\]]*\]/, "")
+        .trim();
+      const label =
+        displayName.length > 8 ? displayName.slice(0, 8) + "..." : displayName;
+      return {
+        recipient: { ...recipient, player_id, name },
+        status: recipient.status ?? ACTION_STATUS.default,
+        label,
+      };
+    });
 
 export const ActionForm = ({ state: actionState, actionHandlers }) => {
   const {
@@ -44,11 +51,12 @@ export const ActionForm = ({ state: actionState, actionHandlers }) => {
   });
   const { recipients, action, params } = actionState;
   const { submitRef, closeDialog, setLoading, setError } = actionHandlers;
-  const [recipientStates, setRecipientStates] = useState(
+  const [recipientStates, setRecipientStates] = useState(() =>
     initRecipients(recipients)
   );
   const closeDialogTimeoutRef = useRef(null);
   const queryClient = useQueryClient();
+  const refreshFlags = useRefreshFlags();
 
   useEffect(() => {
     setRecipientStates(initRecipients(recipients));
@@ -58,95 +66,63 @@ export const ActionForm = ({ state: actionState, actionHandlers }) => {
     return () => clearTimeout(closeDialogTimeoutRef.current);
   }, []);
 
-  const onSubmit = useCallback(
-    async (data) => {
-      const getPlayerId = (recipient) =>
-        recipient.player_id ?? recipient?.profile?.player_id;
-      let allSuccess = true;
-      setLoading(true);
-      // get list of all selected players and ids
-      const steamIds = recipientStates.map(({ recipient }) =>
-        getPlayerId(recipient)
-      );
-      const players = recipientStates.map(({ recipient }) => recipient.name);
-      // map each to a request payload
-      const payloads = [];
-      for (let i = 0; i < players.length; i++) {
-        payloads.push({
-          player_name: players[i],
-          player_id: steamIds[i],
-          ...data,
-          ...params,
-        });
-      }
-      // now map payloads to requests
-      const requests = payloads.map((payload) => action.execute(payload));
-      // Update UI to signalize pending state
-      setRecipientStates((prevState) =>
-        prevState.map((state) => ({
-          ...state,
-          status: ACTION_STATUS.pending,
-        }))
-      );
-      // call requests in parallel
-      const responses = await Promise.allSettled(requests);
-      // create a map of players' ids and their statuses
-      const idsToStatus = recipientStates.reduce(
-        (obj, { recipient, status }) => {
-          obj[getPlayerId(recipient)] = status;
-          return obj;
-        },
-        {}
-      );
-      // determine statuses based on the response's return value
-      for (const response of responses) {
-        let result, player_id;
-        // if fulfilled it also contains Response object as 'value` param
-        if (response.status === "fulfilled" && response.value.ok) {
-          result = await response.value.json();
-          player_id = result.arguments.player_id;
-          if (!result.failed) {
-            idsToStatus[player_id] = ACTION_STATUS.success;
-            // invalidate the player profile query
-            queryClient.invalidateQueries({
-              queryKey: ["player", "profile", player_id],
-            });
-          } else {
-            allSuccess = false;
-            idsToStatus[player_id] = ACTION_STATUS.error;
-          }
-          // otherwise it contains the error object as 'reason' param
-        } else {
-          allSuccess = false;
-          // Change this if you want to obtain the message from the server
-          // response.value = Response object
-          setError(response.reason);
-        }
-      }
-      // update UI
-      setRecipientStates((prevStatePlayers) => {
-        return prevStatePlayers.map((state) => {
-          const { recipient } = state;
-          let nextStatus =
-            idsToStatus[getPlayerId(recipient)] !== ACTION_STATUS.success
-              ? ACTION_STATUS.error
-              : idsToStatus[getPlayerId(recipient)];
+  const onSubmit = async (data) => {
+    if (!recipientStates.length) return;
+    setLoading(true);
+    setError(null);
+    setRecipientStates((prev) =>
+      prev.map((state) => ({ ...state, status: ACTION_STATUS.pending }))
+    );
 
-          return {
-            ...state,
-            status: nextStatus,
-          };
-        });
+    const requests = recipientStates.map(async ({ recipient }) => {
+      const response = await action.execute({
+        player_name: recipient.name,
+        player_id: recipient.player_id,
+        ...data,
+        ...params,
       });
-
-      if (allSuccess) {
-        setTimeout(closeDialog, 1000);
-      } else {
-        setLoading(false);
+      const result = await response.json();
+      if (!response.ok || result.failed) {
+        throw new Error(result.error || response.statusText);
       }
-    },
-    [recipientStates]
-  );
+      queryClient.invalidateQueries({
+        queryKey: ["player", "profile", recipient.player_id],
+      });
+      return result.command;
+    });
+
+    const responses = await Promise.allSettled(requests);
+    const successfulIds = new Set();
+    let flagsChanged = false;
+    responses.forEach((response, index) => {
+      if (response.status === "rejected") {
+        setError(response.reason);
+        return;
+      }
+      successfulIds.add(recipientStates[index].recipient.player_id);
+      if (
+        response.value === "flag_player" ||
+        response.value === "unflag_player"
+      ) {
+        flagsChanged = true;
+      }
+    });
+    setRecipientStates((prev) =>
+      prev.map((state) => ({
+        ...state,
+        status: successfulIds.has(state.recipient.player_id)
+          ? ACTION_STATUS.success
+          : ACTION_STATUS.error,
+      }))
+    );
+
+    if (flagsChanged) refreshFlags();
+    if (responses.every((response) => response.status === "fulfilled")) {
+      closeDialogTimeoutRef.current = setTimeout(closeDialog, 1000);
+    } else {
+      setLoading(false);
+    }
+  };
 
   const handleDeleteRecipient = (player) => {
     setRecipientStates((prev) =>

@@ -23,7 +23,7 @@ const PlayerProfileSummary = ({
   vip,
   otherVips,
   sessionCount,
-  flags,
+  player,
   totalPlaytime,
   names,
   watchlist,
@@ -38,7 +38,7 @@ const PlayerProfileSummary = ({
         >
           <FlagIcon /> Flags
         </Typography>
-        <FlagList flags={flags} />
+        <FlagList player={player} />
       </Box>
 
       <Divider />

@@ -26,7 +26,6 @@ import { PermaBanFormFields } from "@/features/player-action/forms/PermaBanFormF
 import { AddFlagFormFields } from "@/features/player-action/forms/AddFlagFormFields";
 import { AddCommentFormFields } from "@/features/player-action/forms/AddCommentFormFields";
 import { BlacklistPlayerFormFields } from "@/features/player-action/forms/BlacklistPlayerFields";
-import { playerProfileQueryOptions } from "@/queries/player-profile-query";
 import { RemoveFlagFormFields } from "./forms/RemoveFlagFormFields";
 import { AddConsoleAdminFormFields } from "./forms/AddConsoleAdminFormFields";
 import { RemoveVipFormFields } from "./forms/RemoveVipFormFIelds";
@@ -204,18 +203,7 @@ export const removeFlagsAction = {
   description: "Remove a flag from the player.",
   component: RemoveFlagFormFields,
   icon: FlagIcon,
-  execute: executeAction("unflag_player"),
   permission: ["can_unflag_player"],
-  context: [
-    {
-      type: "profile",
-      // This action is only available for a single recipient
-      getQuery: (recipients) =>
-        playerProfileQueryOptions(recipients[0].player_id, {
-          throwRouteError: false,
-        }),
-    },
-  ],
 };
 
 export const removeFlagAction = {
