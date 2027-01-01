@@ -23,6 +23,7 @@ const MenuProps = {
 /**
  * @typedef {Object} MapFilterProps
  * @property {Object[]} maps - The list of maps to filter
+ * @property {string[]} [defaultModes] - Game modes to check when the filter opens
  * @property {Function} onFilterChange - The function that is called when the filter changes
  */
 
@@ -32,12 +33,8 @@ const MenuProps = {
  * @param {MapFilterProps} props - The component props
  * @returns {JSX.Element} The rendered component
  */
-export const MapFilter = ({ maps, onFilterChange }) => {
+export const MapFilter = ({ maps, defaultModes = [], onFilterChange }) => {
   const [searchTerm, setSearchTerm] = useState("");
-  // An empty selection means "no mode filter". Defaulting to a single mode
-  // hides most of the pool behind checkboxes the admin has to find first,
-  // which is especially misleading on HLL:V, where Warfare is 6 of 30 layers.
-  const [selectedModes, setSelectedModes] = useState([]);
   const [selectedWeathers, setSelectedWeathers] = useState([]);
 
   // Compute unique modes and weathers for dropdowns
@@ -50,6 +47,11 @@ export const MapFilter = ({ maps, onFilterChange }) => {
   const allWeather = useMemo(() => {
     return Array.from(new Set(maps.map((map) => map.environment))).sort();
   }, [maps]);
+
+  const [selectedModes, setSelectedModes] = useState(() => {
+    const modes = new Set(defaultModes.map(unifiedGamemodeName));
+    return allModes.filter((mode) => modes.has(mode));
+  });
 
   // Compute filtered maps based on filter criteria
   const filteredMaps = useMemo(() => {

@@ -1,4 +1,4 @@
-import { useRouteLoaderData } from "react-router-dom";
+import { useLoaderData, useRouteLoaderData } from "react-router-dom";
 import { useState } from "react";
 import { Box, Stack, styled, Typography } from "@mui/material";
 import { MapList } from "../MapList";
@@ -33,6 +33,7 @@ const ActionsContainer = styled(Box)(({ theme }) => ({
 
 const MapListPage = () => {
   const { maps } = useRouteLoaderData("maps");
+  const { rotation } = useLoaderData();
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
   const [mapToConfirm, setMapToConfirm] = useState(null);
   const [filteredMapOptions, setFilteredMapOptions] = useState(maps);
@@ -85,7 +86,11 @@ const MapListPage = () => {
     <>
       <Stack direction={{ xs: "column-reverse", md: "row" }} spacing={1}>
         <MapListContainer>
-          <MapFilter maps={maps} onFilterChange={handleFilterChange} />
+          <MapFilter
+            maps={maps}
+            defaultModes={rotation?.maps.map((layer) => layer.game_mode)}
+            onFilterChange={handleFilterChange}
+          />
           <MapList
             maps={filteredMapOptions}
             renderItem={(mapLayer) => (

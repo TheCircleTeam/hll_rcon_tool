@@ -34,6 +34,7 @@ export function MapListBuilder({
   maps: allMaps = [],
   slots = {},
   selectedMaps = [],
+  defaultModes,
   onSave,
   isSaveDisabled,
   isSaving,
@@ -144,6 +145,7 @@ export function MapListBuilder({
               <Box>
                 <MapFilter
                   maps={mapOptions}
+                  defaultModes={defaultModes}
                   onFilterChange={handleFilterChange}
                 />
               </Box>

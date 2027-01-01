@@ -58,6 +58,7 @@ function MapRotationBuilder() {
       <MapListBuilder
         maps={maps}
         selectedMaps={currentRotation.maps}
+        defaultModes={currentRotation.maps.map((layer) => layer.game_mode)}
         slots={{
           SelectedMapList: SortableRotationList,
           MapListItem: MapBuilderListItem,

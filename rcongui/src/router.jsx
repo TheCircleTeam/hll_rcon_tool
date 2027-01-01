@@ -52,7 +52,7 @@ import { loader as mapsManagerLoader } from "./pages/settings/maps/loader"
 import MapList from "./pages/settings/maps/list"
 import MapRotation from "./pages/settings/maps/rotation"
 import MapRotationBuilder from "./pages/settings/maps/rotation/builder"
-import { loader as mapRotationBuilderLoader } from "./pages/settings/maps/rotation/builder/loader"
+import { loader as mapRotationLoader } from "./pages/settings/maps/rotation/builder/loader"
 import MapRotationSettings from "./pages/settings/maps/rotation/settings"
 import { loader as mapRotationSettingsLoader } from "./pages/settings/maps/rotation/settings/loader"
 import Votemap from "./pages/settings/maps/votemap"
@@ -319,6 +319,8 @@ const router = createBrowserRouter([
                 children: [
                     {
                         path: 'change',
+                        // Changing maps doesn't require permission to view the rotation.
+                        loader: () => mapRotationLoader().catch(() => ({ rotation: null })),
                         element: <MapList />,
                         errorElement: <RouteError />,
                     },
@@ -330,7 +332,7 @@ const router = createBrowserRouter([
                             {
                                 path: '',
                                 index: true,
-                                loader: mapRotationBuilderLoader,
+                                loader: mapRotationLoader,
                                 element: <MapRotationBuilder />,
                             },
                             {
