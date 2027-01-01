@@ -13,13 +13,7 @@ dayjs.extend(localizedFormat)
 
 export default function GameDetailLive() {
   const { liveStats, game } = useOutletContext<GameLiveOutletContext>()
-  const livePlayers = liveStats.stats
-    .filter((player) => player.time_seconds > 15)
-    .toSorted((a, b) => {
-      const online = (player: typeof a) => (player.status === 'online' ? 0 : 1)
-      const team = (player: typeof a) => (player.status === 'online' && player.team ? 0 : 1)
-      return online(a) - online(b) || team(a) - team(b) || b.kills - a.kills
-    })
+  const livePlayers = liveStats.stats.filter((player) => player.time_seconds > 15)
 
   return (
     <QueryErrorResetBoundary>
