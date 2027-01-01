@@ -39,6 +39,23 @@ interface DataTableProps<TData, TValue> {
   tableId: string
 }
 
+const defaultColumnVisibility: VisibilityState = {
+  award: false,
+  kills_by_category: false,
+  kills_and_assists: false,
+  deaths_and_redeploys: false,
+  deaths_by_category: false,
+  deaths_per_minute: false,
+  kills_streak: false,
+  deaths_without_kill_streak: false,
+  teamkills: false,
+  deaths_by_tk: false,
+  defense: false,
+  offense: false,
+  vehicles_destroyed: false,
+  vehicle_kills: false,
+}
+
 export function DataTable<TData extends Player | LivePlayer, TValue>({ columns, data, tableId }: DataTableProps<TData, TValue>) {
   const [playerFilter, setPlayerFilter] = useState<string[]>([])
 
@@ -62,20 +79,7 @@ export function DataTable<TData extends Player | LivePlayer, TValue>({ columns, 
 
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
 
-  const [columnVisibility, setColumnVisibility] = useStorageState<VisibilityState>('column-visibility', {
-    ['kills_per_minute']: false,
-    ['deaths_per_minute']: false,
-    ['kills_streak']: false,
-    ['deaths_without_kill_streak']: false,
-    ['teamkills']: false,
-    ['deaths_by_tk']: false,
-    ['combat']: false,
-    ['defense']: false,
-    ['offense']: false,
-    ['support']: false,
-    ['vehicles_destroyed']: false,
-    ['vehicle_kills']: false,
-  })
+  const [columnVisibility, setColumnVisibility] = useStorageState('column-visibility', defaultColumnVisibility)
 
   const table = useReactTable({
     data,
