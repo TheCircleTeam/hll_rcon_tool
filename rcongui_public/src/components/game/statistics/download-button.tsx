@@ -21,6 +21,7 @@ export function DownloadButton({ data, tableId }: DownloadButtonProps) {
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
+          className="max-md:hidden"
           variant="outline"
           aria-label={t('downloadTable')}
           size={'icon'}
